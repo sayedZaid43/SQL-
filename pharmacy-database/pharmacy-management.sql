@@ -1,8 +1,11 @@
+-- Pharmacy management system: queries, functions, triggers, rules, stored procedures, cursors, index and view.
+-- Assumes the pharmacy tables (Patient, Doctor, Prescription, Drug, DrugManufacturer, Company, Employee, Pharmacy, Sale) already exist.
+
 --1- A query to extract all patient names
 
 select name from patient
 
---2- Inquire to obtain details of all doctors who specialize in ìDermatologyî
+--2- Inquire to obtain details of all doctors who specialize in ‚ÄúDermatology‚Äù
 
 select * from Doctor
 where specialty = 'Dermatology'
@@ -41,7 +44,7 @@ from Drug_Manufacturer m inner join Drug d
 on m.Company_ID=d.Company_ID
 where Trade_Name='Ibuprofen'
 
---9- Inquiry to obtain the number of doctors who specialize in ìCardiologyî
+--9- Inquiry to obtain the number of doctors who specialize in ‚ÄúCardiology‚Äù
 
 select count(*) from Doctor 
 where specialty='Cardiology'
@@ -322,7 +325,7 @@ create trigger t5
 on employee
 instead of delete
 as
-if exists (select e.name, sum(quantity * price) as emp_sales from Employee e inner join Pharmacy ph
+if exists (select e.name, sum(quantity * price) as emp_sales from deleted e inner join Pharmacy ph
 on e.Phar_ID=ph.Phar_ID
 inner join Sale s
 on s.Phar_ID=ph.Phar_ID
@@ -348,11 +351,7 @@ where Name='Logan Flores'
 --group by e.Name 
 
 
-SELECT *
-FROM (
-SELECT *,DENSE_RANK() OVER(ORDER BY count(d.phys_id)desc) AS rw
-FROM Stud_Course sc
-)AS†dd†WHERE†rw<=10
+
 
 
 
@@ -385,7 +384,7 @@ group by Trade_Name, s.Drug_ID
 ------------------------------------------------------------------------------------------------------
 --1.Create a Rule to restrict the amount of prescribed medications to not exceed a certain amount.
 create rule Restrict_Amount 
-as @Y>=300
+as @Y<=300
 sp_bindrule Restrict_Amount , 'Prescription.quantity';
 
 
@@ -408,7 +407,7 @@ insert into Prescription(Pres_ID,PID,Phys_ID,Drug_ID,Date,Quantity,Price)
 values (70,14,4,14,'12-12-2025',40,40)
 
 
---4- Create a rule to restrict the age when registering a patient to not be less than 0 and not more than 120 years
+--4- Create a rule to restrict the patient's sex to 'M' or 'F'
 create rule r4 as @x in ('M', 'F')
 go
 sp_bindrule r4 , 'patient.sex'
@@ -431,7 +430,7 @@ execute sp_New_patient @pid=131 ,@name='Ahmed', @sex='M', @address='9898_Sohag' 
 CREATE PROCEDURE UpdateDrugDetails
     @DrugID INT,
     @TradeName VARCHAR(100),
-    @companyid int,
+    @Price DECIMAL(10,2),
     @Stock INT
 AS
 BEGIN
@@ -469,12 +468,12 @@ END
 
 execute add_newrow 101, 20, 10, 40, '2025-04-01', 44, 36
 
---5- Create a DML Stored Procedure to update the†patient†details
+--5- Create a DML Stored Procedure to update the patient details
 create proc updatepatient (@old_id int, @new_id int)
 as
 update patient
 set pid = @new_id
-where ESSn=@old_id
+where PID=@old_id
 -------------------------------------------------------------------------------
 --1.Query using Cursor to view details of patients with specific prescriptions.
 declare details_of_patients cursor
@@ -516,7 +515,8 @@ END;
 CLOSE DrugCursor;
 DEALLOCATE DrugCursor;
 
---3- Query using Cursor to view details of doctors who have more than 5 patientsdeclare doc_with_more_than_4_patients cursor
+--3- Query using Cursor to view details of doctors who have more than 4 patients
+declare doc_with_more_than_4_patients cursor
 for 
     select distinct d.Phys_ID,d.D_name,count(p.PID)over(partition by p.phys_id order by p.phys_id) as nop
 	from Prescription p , Doctor d
